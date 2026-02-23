@@ -2,6 +2,13 @@ import os
 from fpdf import FPDF
 
 
+def _safe_text(text):
+    """Make text safe for PDF output by handling encoding issues."""
+    if not text:
+        return ""
+    return str(text).encode("latin-1", "replace").decode("latin-1")
+
+
 class ReportPDF(FPDF):
     def header(self):
         self.set_font("Helvetica", "B", 14)
@@ -20,25 +27,25 @@ class ReportPDF(FPDF):
     def section_title(self, title):
         self.set_font("Helvetica", "B", 12)
         self.set_fill_color(230, 235, 245)
-        self.cell(0, 8, title, new_x="LMARGIN", new_y="NEXT", fill=True)
+        self.cell(0, 8, _safe_text(title), new_x="LMARGIN", new_y="NEXT", fill=True)
         self.ln(2)
 
     def section_body(self, text):
         self.set_font("Helvetica", "", 10)
-        self.multi_cell(0, 5, text)
+        self.multi_cell(0, 5, _safe_text(text))
         self.ln(2)
 
     def key_value(self, key, value):
         self.set_font("Helvetica", "B", 10)
-        self.cell(50, 6, key + ":")
+        self.cell(50, 6, _safe_text(key) + ":")
         self.set_font("Helvetica", "", 10)
-        self.cell(0, 6, str(value), new_x="LMARGIN", new_y="NEXT")
+        self.cell(0, 6, _safe_text(str(value)), new_x="LMARGIN", new_y="NEXT")
 
     def bullet_list(self, items):
         self.set_font("Helvetica", "", 10)
         for item in items:
-            safe = item.encode("latin-1", "replace").decode("latin-1")
-            self.cell(6, 5, chr(8226))
+            safe = _safe_text(item)
+            self.cell(6, 5, "-")
             self.multi_cell(0, 5, safe)
 
 
@@ -114,6 +121,12 @@ def generate_analysis_report(job_data, resume_data, analysis, questions=None):
         pdf.bullet_list(analysis["skill_gaps"])
         pdf.ln(2)
 
+    # Transferable Skills
+    if analysis.get("transferable_skills"):
+        pdf.section_title("Transferable Skills")
+        pdf.bullet_list(analysis["transferable_skills"])
+        pdf.ln(2)
+
     # Interview Questions
     if questions and questions.get("questions"):
         pdf.add_page()
@@ -121,24 +134,28 @@ def generate_analysis_report(job_data, resume_data, analysis, questions=None):
         for i, q in enumerate(questions["questions"], 1):
             pdf.set_font("Helvetica", "B", 10)
             qtype = q.get("type", "general").capitalize()
-            pdf.multi_cell(0, 5, f"{i}. [{qtype}] {q['question']}")
+            pdf.multi_cell(0, 5, _safe_text(f"{i}. [{qtype}] {q['question']}"))
             pdf.set_font("Helvetica", "I", 9)
-            pdf.multi_cell(0, 5, f"   Purpose: {q.get('purpose', '')}")
+            pdf.multi_cell(0, 5, _safe_text(f"   Purpose: {q.get('purpose', '')}"))
             pdf.set_font("Helvetica", "", 9)
-            pdf.multi_cell(0, 5, f"   Rubric: {q.get('evaluation_rubric', '')}")
+            pdf.multi_cell(0, 5, _safe_text(f"   Rubric: {q.get('evaluation_rubric', '')}"))
             if q.get("follow_ups"):
                 pdf.set_font("Helvetica", "", 9)
                 for fu in q["follow_ups"]:
-                    pdf.multi_cell(0, 5, f"     - Follow-up: {fu}")
+                    pdf.multi_cell(0, 5, _safe_text(f"     - Follow-up: {fu}"))
             pdf.ln(2)
 
         if questions.get("interview_tips"):
             pdf.section_title("Interview Tips")
             pdf.section_body(questions["interview_tips"])
 
+    # Generate safe filename
+    safe_name = "".join(c if c.isalnum() or c in (' ', '-', '_') else '_' for c in candidate_name).strip()
+    safe_name = safe_name.replace(' ', '_') or "unknown"
     output_path = os.path.join(
         os.path.dirname(__file__), "..", "uploads",
-        f"report_{candidate_name.replace(' ', '_')}.pdf"
+        f"report_{safe_name}.pdf"
     )
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
     pdf.output(output_path)
     return output_path

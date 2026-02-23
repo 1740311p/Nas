@@ -3,20 +3,24 @@
   "company_name_persian": "فرزان فن‌اندیش فردا",
   "founded": 2016,
   "headquarters": "Tehran, Iran",
+  "company_type": "Knowledge-based company (شرکت دانش‌بنیان)",
   "parent_company": {
     "name": "Beh Andishi va Fanavari Farda Company (BAFFCO)",
     "established": 2001,
-    "description": "One of the well-known companies in diverse industrial fields such as oil, gas, petrochemical, steel, cement, mining, etc."
+    "description": "One of the well-known companies in diverse industrial fields such as oil, gas, petrochemical, steel, cement, mining, and agriculture. Has provided engineering and procurement services for different industrial projects since 2002."
   },
-  "overview": "Farzan Fan Andish Farda is a developing, instructive and value-based organization that presents integrated services and products in the electrical field (power, electronics, control and instrumentation) at national and international level. It operates as a knowledge-based company.",
+  "history": "In 2016, BAFFCO decided to concentrate its knowledge-based activities on the electrical section of industrial projects, and continued this activity in a separate company 'Farzan Fan Andish Farda'. The company established its factory at the Science and Technology Park of Amirkabir University of Technology, maintaining an effective link between technology and industry, leveraging university professors' and graduates' knowledge and expertise.",
+  "overview": "Farzan Fan Andish Farda is a developing, instructive and value-based organization that presents integrated services and products in the electrical field (power, electronics, control and instrumentation) at national and international level. It operates as a knowledge-based company with strong ties to Amirkabir University of Technology.",
   "industry": [
     "Electrical Engineering",
     "Power Systems",
     "Electronics",
     "Control & Instrumentation",
-    "Industrial Automation"
+    "Industrial Automation",
+    "Renewable Energy",
+    "Power Electronics"
   ],
-  "primary_activity": "Providing complete and integrated electrical services for industrial projects, encompassing all engineering services, design and manufacturing of products, installation and commissioning of equipment, and operation of industrial plants.",
+  "primary_activity": "Providing complete and integrated electrical services for industrial projects, encompassing all engineering services, design and manufacturing of products, installation and commissioning of equipment, and operation of industrial plants. Also involved in construction of renewable energy power plants and small-scale generators.",
   "services": [
     {
       "name": "Engineering Services",
@@ -24,7 +28,7 @@
     },
     {
       "name": "Design & Manufacturing",
-      "description": "Design and manufacturing of electrical products, control panels, and instrumentation systems."
+      "description": "Design and manufacturing of electrical products, control panels, low-voltage electrical panels, and instrumentation systems. Factory located at Amirkabir University Science and Technology Park."
     },
     {
       "name": "Installation & Commissioning",
@@ -41,6 +45,14 @@
     {
       "name": "Trading & Procurement",
       "description": "Supply and procurement of electrical and instrumentation equipment for industrial projects."
+    },
+    {
+      "name": "Power Electronics Products",
+      "description": "Production of power electronics products including residential and industrial inverters."
+    },
+    {
+      "name": "Plant Factory Systems",
+      "description": "Advanced systems for growing plants in fully controlled, soilless environments using artificial light and precise climate control. All equipment and technologies designed and produced in-house."
     }
   ],
   "technical_domains": [
@@ -58,7 +70,10 @@
     "Cable Engineering",
     "Lighting Systems",
     "Grounding & Lightning Protection",
-    "UPS & Power Quality"
+    "UPS & Power Quality",
+    "Power Electronics & Inverters",
+    "Renewable Energy Systems",
+    "Controlled Environment Agriculture Technology"
   ],
   "industries_served": [
     "Oil & Gas",
@@ -67,17 +82,26 @@
     "Cement",
     "Mining & Mineral Processing",
     "Water Treatment & Transmission",
-    "Copper Processing"
+    "Copper Processing",
+    "Refinery",
+    "Agriculture & Controlled Environment"
   ],
   "notable_projects": [
     "Sangan Iron Ore Concentrate Plant",
     "Jalal Abad Iron Ore Concentrate Plant",
     "Gol-Gohar Sirjan Iron Ore Concentrate Plant",
-    "Persian Gulf Water Transmission Line",
+    "Persian Gulf Water Transmission Line (mega project for industries in south-east Iran)",
     "Sangan Pelletizing Plant",
     "Khatoon Abad Copper Processing Plant",
-    "Mobin Petrochemical Complex"
+    "Mobin Petrochemical Complex",
+    "Large-scale steel plant projects",
+    "Refinery projects",
+    "Petrochemical plant projects"
   ],
+  "university_partnership": {
+    "institution": "Amirkabir University of Technology (Tehran Polytechnic)",
+    "description": "Factory established at the Science and Technology Park of Amirkabir University, maintaining an effective link between technology and industry. Leverages university professors' and graduates' knowledge and expertise for technical support of services and products."
+  },
   "values": [
     "Knowledge-based and value-oriented approach",
     "Human capital as the most important strategic asset",
@@ -85,10 +109,11 @@
     "Commitment to environment protection",
     "Reliable partnership and collaboration with customers",
     "Continuous development and learning",
-    "Innovation and technological advancement"
+    "Innovation and technological advancement",
+    "Effective link between technology and industry"
   ],
   "culture": {
-    "description": "By establishing a dynamic environment and entrepreneurship platform, Farzan Company considers its human capital resources as a major basis for development and as its most important strategic asset and partner.",
+    "description": "By establishing a dynamic environment and entrepreneurship platform, Farzan Company considers its human capital resources as a major basis for development and as its most important strategic asset and partner. The company fosters strong ties between academic research and industrial application.",
     "motto": "An arena of hope for prosperity, committed to environment protection and a strong and reliable partner and collaborator for customers.",
     "key_traits": [
       "Value-based organization",
@@ -97,7 +122,9 @@
       "Technical excellence",
       "Collaborative work environment",
       "Knowledge sharing culture",
-      "Environmental responsibility"
+      "Environmental responsibility",
+      "Academic-industry partnership",
+      "Innovation-driven"
     ]
   },
   "key_competencies": [
@@ -107,7 +134,11 @@
     "Project management for large-scale industrial projects",
     "Commissioning and startup of industrial facilities",
     "Technical procurement and supply chain management",
-    "Quality assurance and international standards compliance"
+    "Quality assurance and international standards compliance",
+    "Power electronics product development",
+    "Renewable energy system design",
+    "Controlled environment agriculture technology"
   ],
-  "website": "https://farzanfanandish.com"
+  "website": "https://farzanfanandish.com",
+  "data_source": "Scraped and compiled from farzanfanandish.com, LinkedIn, IranTalent, and IranFair profiles"
 }

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Analysis Results{% endblock %}
+{% block title %}Analysis: {{ analysis.candidate_name }} - {{ analysis.job_title }}{% endblock %}
 
 {% block content %}
 <div class="page-header">
@@ -9,7 +9,7 @@
     </div>
     <div>
         <a href="/api/export/{{ analysis.id }}" class="btn btn-secondary" target="_blank">Export PDF</a>
-        <a href="/jobs" class="btn btn-secondary">&larr; Back</a>
+        <a href="/analyze/{{ analysis.job_id }}" class="btn btn-secondary">&larr; Back to Position</a>
     </div>
 </div>
 
@@ -21,31 +21,115 @@
 {% block scripts %}
 <script>
 const ANALYSIS = {{ analysis | tojson }};
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const a = ANALYSIS.analysis || {};
+    const resume = ANALYSIS.resume_data || {};
+    const questions = ANALYSIS.questions || null;
     const container = document.getElementById('results-content');
     const recClass = a.recommendation === 'PROCEED' ? 'score-high' : a.recommendation === 'MAYBE' ? 'score-mid' : 'score-low';
 
     let html = `
+    <!-- Scores -->
     <div class="scores-grid">
         <div class="score-card score-main ${recClass}">
             <div class="score-value">${a.overall_score || 0}%</div>
             <div class="score-label">Overall Match</div>
-            <div class="score-rec">${a.recommendation || 'N/A'}</div>
+            <div class="score-rec">${escapeHtml(a.recommendation || 'N/A')}</div>
         </div>
-        <div class="score-card"><div class="score-value">${a.technical_score || 0}%</div><div class="score-label">Technical</div></div>
+        <div class="score-card"><div class="score-value">${a.technical_score || 0}%</div><div class="score-label">Technical Skills</div></div>
         <div class="score-card"><div class="score-value">${a.experience_score || 0}%</div><div class="score-label">Experience</div></div>
         <div class="score-card"><div class="score-value">${a.cultural_score || 0}%</div><div class="score-label">Cultural Fit</div></div>
     </div>
-    <div class="analysis-section"><h3>Summary</h3><p>${a.summary || ''}</p></div>
-    <div class="analysis-section"><h3>Technical Analysis</h3><p>${a.technical_analysis || ''}</p></div>
-    <div class="analysis-section"><h3>Experience Analysis</h3><p>${a.experience_analysis || ''}</p></div>
-    <div class="analysis-section"><h3>Cultural Fit</h3><p>${a.cultural_analysis || ''}</p></div>
-    <div class="analysis-section"><h3>Growth Potential</h3><p>${a.growth_potential || ''}</p></div>
+
+    <!-- Analysis Details -->
+    <div class="panel">
+        <h2>Analysis Details</h2>
+        <div class="analysis-section"><h3>Executive Summary</h3><p>${escapeHtml(a.summary || '')}</p></div>
+        <div class="analysis-section"><h3>Technical Analysis</h3><p>${escapeHtml(a.technical_analysis || '')}</p></div>
+        <div class="analysis-section"><h3>Experience Analysis</h3><p>${escapeHtml(a.experience_analysis || '')}</p></div>
+        <div class="analysis-section"><h3>Cultural Fit</h3><p>${escapeHtml(a.cultural_analysis || '')}</p></div>
+        <div class="analysis-section"><h3>Growth Potential</h3><p>${escapeHtml(a.growth_potential || '')}</p></div>
     `;
 
-    if (a.strengths?.length) html += `<div class="analysis-section"><h3>Strengths</h3><ul class="check-list">${a.strengths.map(s=>`<li>${s}</li>`).join('')}</ul></div>`;
-    if (a.concerns?.length) html += `<div class="analysis-section"><h3>Concerns</h3><ul class="warn-list">${a.concerns.map(c=>`<li>${c}</li>`).join('')}</ul></div>`;
+    if (a.strengths?.length) html += `<div class="analysis-section"><h3>Key Strengths</h3><ul class="check-list">${a.strengths.map(s=>`<li>${escapeHtml(s)}</li>`).join('')}</ul></div>`;
+    if (a.concerns?.length) html += `<div class="analysis-section"><h3>Concerns</h3><ul class="warn-list">${a.concerns.map(c=>`<li>${escapeHtml(c)}</li>`).join('')}</ul></div>`;
+    if (a.skill_gaps?.length) html += `<div class="analysis-section"><h3>Skill Gaps</h3><div class="tag-list">${a.skill_gaps.map(s=>`<span class="tag tag-gap">${escapeHtml(s)}</span>`).join('')}</div></div>`;
+    if (a.transferable_skills?.length) html += `<div class="analysis-section"><h3>Transferable Skills</h3><div class="tag-list">${a.transferable_skills.map(s=>`<span class="tag tag-tech">${escapeHtml(s)}</span>`).join('')}</div></div>`;
+
+    html += `</div>`;
+
+    // Candidate Resume Summary
+    if (resume.personal_info || resume.education || resume.work_experience || resume.technical_skills) {
+        html += `<div class="panel"><h2>Candidate Profile</h2>`;
+        const personal = resume.personal_info || {};
+        if (Object.keys(personal).some(k => personal[k])) {
+            html += `<div class="resume-section"><h3>Personal Information</h3><table class="data-table">
+                ${Object.entries(personal).filter(([k,v]) => v).map(([k,v]) => `<tr><td class="label">${escapeHtml(k.replace(/_/g, ' ').replace(/\\b\\w/g, c => c.toUpperCase()))}</td><td>${escapeHtml(String(v))}</td></tr>`).join('')}
+            </table></div>`;
+        }
+        if (resume.summary) html += `<div class="resume-section"><h3>Summary</h3><p>${escapeHtml(resume.summary)}</p></div>`;
+        if (resume.education?.length) {
+            html += `<div class="resume-section"><h3>Education</h3><table class="data-table">
+                <thead><tr><th>Degree</th><th>Field</th><th>Institution</th><th>Year</th></tr></thead>
+                <tbody>${resume.education.map(e => `<tr><td>${escapeHtml(e.degree||'')}</td><td>${escapeHtml(e.field||'')}</td><td>${escapeHtml(e.institution||'')}</td><td>${escapeHtml(e.year||'')}</td></tr>`).join('')}</tbody>
+            </table></div>`;
+        }
+        if (resume.work_experience?.length) {
+            html += `<div class="resume-section"><h3>Work Experience</h3>`;
+            resume.work_experience.forEach(w => {
+                html += `<div class="experience-item">
+                    <div class="exp-header"><strong>${escapeHtml(w.position||'')}</strong> at ${escapeHtml(w.company||'')} <span class="text-muted">(${escapeHtml(w.duration||'')})</span></div>
+                    ${w.responsibilities?.length ? `<ul>${w.responsibilities.map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>` : ''}
+                </div>`;
+            });
+            html += `</div>`;
+        }
+        if (resume.technical_skills?.length) {
+            html += `<div class="resume-section"><h3>Technical Skills</h3><div class="tag-list">${resume.technical_skills.map(s => `<span class="tag tag-tech">${escapeHtml(s)}</span>`).join('')}</div></div>`;
+        }
+        if (resume.certifications?.length) {
+            html += `<div class="resume-section"><h3>Certifications</h3><ul>${resume.certifications.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul></div>`;
+        }
+        if (resume.languages?.length) {
+            html += `<div class="resume-section"><h3>Languages</h3><table class="data-table">
+                <thead><tr><th>Language</th><th>Proficiency</th></tr></thead>
+                <tbody>${resume.languages.map(l => `<tr><td>${escapeHtml(l.language||'')}</td><td>${escapeHtml(l.proficiency||'')}</td></tr>`).join('')}</tbody>
+            </table></div>`;
+        }
+        html += `</div>`;
+    }
+
+    // Interview Questions
+    if (questions && questions.questions?.length) {
+        html += `<div class="panel"><h2>Interview Questions</h2>`;
+        html += questions.questions.map((q, i) => {
+            const typeClass = 'q-type-' + (q.type || 'general');
+            return `
+            <div class="question-card">
+                <div class="question-header">
+                    <span class="question-num">${i + 1}</span>
+                    <span class="question-type ${typeClass}">${escapeHtml((q.type||'general').charAt(0).toUpperCase() + (q.type||'general').slice(1))}</span>
+                </div>
+                <p class="question-text">${escapeHtml(q.question)}</p>
+                <div class="question-details">
+                    <div><strong>Purpose:</strong> ${escapeHtml(q.purpose || '')}</div>
+                    <div><strong>Evaluation:</strong> ${escapeHtml(q.evaluation_rubric || '')}</div>
+                    ${q.follow_ups?.length ? `<div><strong>Follow-ups:</strong><ul>${q.follow_ups.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul></div>` : ''}
+                </div>
+            </div>`;
+        }).join('');
+        if (questions.interview_tips) {
+            html += `<div class="analysis-section" style="margin-top:1rem;"><h3>Interview Tips</h3><p>${escapeHtml(questions.interview_tips)}</p></div>`;
+        }
+        html += `</div>`;
+    }
 
     container.innerHTML = html;
 });

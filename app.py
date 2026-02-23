@@ -266,13 +266,45 @@ def api_export(analysis_id):
         return jsonify({"error": str(e)}), 500
 
 
+# --- API: Analyses ---
+
+@app.route("/api/analyses", methods=["GET"])
+def api_get_analyses():
+    job_id = request.args.get("job_id")
+    if job_id:
+        analyses = data_store.get_analyses_for_job(job_id)
+    else:
+        analyses = data_store.get_all_analyses()
+    # Sort by created_at descending
+    analyses.sort(key=lambda a: a.get("created_at", ""), reverse=True)
+    return jsonify(analyses)
+
+
+@app.route("/api/analyses/<analysis_id>", methods=["GET"])
+def api_get_analysis(analysis_id):
+    analysis = data_store.get_analysis(analysis_id)
+    if not analysis:
+        return jsonify({"error": "Analysis not found"}), 404
+    return jsonify(analysis)
+
+
+@app.route("/api/analyses/<analysis_id>", methods=["DELETE"])
+def api_delete_analysis(analysis_id):
+    if data_store.delete_analysis(analysis_id):
+        return jsonify({"message": "Analysis deleted"})
+    return jsonify({"error": "Analysis not found"}), 404
+
+
 # --- API: Company Context ---
 
 @app.route("/api/company-context", methods=["GET"])
 def api_company_context():
     path = os.path.join(os.path.dirname(__file__), "data", "company_context.json")
-    with open(path, "r", encoding="utf-8") as f:
-        return jsonify(json.load(f))
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return jsonify(json.load(f))
+    except FileNotFoundError:
+        return jsonify({"error": "Company context file not found"}), 404
 
 
 # --- API: Dashboard Stats ---
@@ -291,6 +323,21 @@ def api_stats():
         "total_analyses": len(analyses),
         "recommended": proceed_count,
     })
+
+
+# --- Error Handlers ---
+
+@app.errorhandler(413)
+def too_large(e):
+    max_mb = int(os.getenv("MAX_UPLOAD_SIZE_MB", "16"))
+    return jsonify({"error": f"File too large. Maximum size is {max_mb}MB."}), 413
+
+
+@app.errorhandler(404)
+def not_found(e):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Endpoint not found"}), 404
+    return redirect(url_for("index"))
 
 
 if __name__ == "__main__":

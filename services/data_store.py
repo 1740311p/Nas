@@ -69,12 +69,26 @@ def delete_job(job_id):
 
 def save_analysis(analysis_data):
     analyses = _read_json(ANALYSES_FILE)
-    analysis_id = str(uuid.uuid4())[:8]
-    analysis_data["id"] = analysis_id
-    analysis_data["created_at"] = datetime.now().isoformat()
-    analyses[analysis_id] = analysis_data
+    if "id" in analysis_data and analysis_data["id"] in analyses:
+        analysis_id = analysis_data["id"]
+        analysis_data["updated_at"] = datetime.now().isoformat()
+        analyses[analysis_id] = analysis_data
+    else:
+        analysis_id = str(uuid.uuid4())[:8]
+        analysis_data["id"] = analysis_id
+        analysis_data["created_at"] = datetime.now().isoformat()
+        analyses[analysis_id] = analysis_data
     _write_json(ANALYSES_FILE, analyses)
     return analysis_id
+
+
+def delete_analysis(analysis_id):
+    analyses = _read_json(ANALYSES_FILE)
+    if analysis_id in analyses:
+        del analyses[analysis_id]
+        _write_json(ANALYSES_FILE, analyses)
+        return True
+    return False
 
 
 def get_analysis(analysis_id):
