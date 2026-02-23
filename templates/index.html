@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="page-header">
+        <h1>Dashboard</h1>
+        <p class="subtitle">Intelligent Resume Analysis &amp; Job Matching Platform</p>
+    </div>
+
+    <div class="stats-grid" id="stats-grid">
+        <div class="stat-card">
+            <div class="stat-number" id="stat-total-jobs">-</div>
+            <div class="stat-label">Total Positions</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="stat-active-jobs">-</div>
+            <div class="stat-label">Active Positions</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="stat-analyses">-</div>
+            <div class="stat-label">Resumes Analyzed</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="stat-recommended">-</div>
+            <div class="stat-label">Recommended</div>
+        </div>
+    </div>
+
+    <div class="quick-actions">
+        <h2>Quick Actions</h2>
+        <div class="action-grid">
+            <a href="/jobs" class="action-card">
+                <div class="action-icon">&#128203;</div>
+                <h3>Manage Positions</h3>
+                <p>Create and manage job positions with AI-enhanced descriptions</p>
+            </a>
+            <div class="action-card" onclick="document.getElementById('company-modal').classList.add('active')">
+                <div class="action-icon">&#127970;</div>
+                <h3>Company Profile</h3>
+                <p>View Farzan Fan Andish company context used for analysis</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="recent-section">
+        <h2>Active Positions</h2>
+        <div id="active-jobs-list" class="jobs-list">
+            <div class="loading-placeholder">Loading...</div>
+        </div>
+    </div>
+</div>
+
+<!-- Company Context Modal -->
+<div id="company-modal" class="modal">
+    <div class="modal-content modal-lg">
+        <div class="modal-header">
+            <h2>Company Context</h2>
+            <button class="modal-close" onclick="this.closest('.modal').classList.remove('active')">&times;</button>
+        </div>
+        <div class="modal-body" id="company-context-body">
+            <div class="loading-placeholder">Loading company data...</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    loadStats();
+    loadActiveJobs();
+});
+
+async function loadStats() {
+    try {
+        const resp = await fetch('/api/stats');
+        const data = await resp.json();
+        document.getElementById('stat-total-jobs').textContent = data.total_jobs;
+        document.getElementById('stat-active-jobs').textContent = data.active_jobs;
+        document.getElementById('stat-analyses').textContent = data.total_analyses;
+        document.getElementById('stat-recommended').textContent = data.recommended;
+    } catch(e) {
+        console.error('Failed to load stats', e);
+    }
+}
+
+async function loadActiveJobs() {
+    try {
+        const resp = await fetch('/api/jobs');
+        const jobs = await resp.json();
+        const active = jobs.filter(j => j.status === 'active');
+        const container = document.getElementById('active-jobs-list');
+        if (active.length === 0) {
+            container.innerHTML = '<div class="empty-state"><p>No active positions yet. <a href="/jobs">Create one</a> to get started.</p></div>';
+            return;
+        }
+        container.innerHTML = active.map(j => `
+            <div class="job-card">
+                <div class="job-card-header">
+                    <h3>${j.enhanced?.enhanced_title || j.title}</h3>
+                    <span class="badge badge-active">Active</span>
+                </div>
+                <p>${j.enhanced?.summary || j.description || ''}</p>
+                <div class="job-card-actions">
+                    <a href="/analyze/${j.id}" class="btn btn-primary btn-sm">Analyze Resumes</a>
+                </div>
+            </div>
+        `).join('');
+    } catch(e) {
+        console.error('Failed to load jobs', e);
+    }
+}
+
+document.getElementById('company-modal').addEventListener('click', async function(e) {
+    if (e.target === this) this.classList.remove('active');
+    const body = document.getElementById('company-context-body');
+    if (body.querySelector('.loading-placeholder')) {
+        try {
+            const resp = await fetch('/api/company-context');
+            const ctx = await resp.json();
+            body.innerHTML = `
+                <div class="company-info">
+                    <h3>${ctx.company_name} <span class="text-muted">(${ctx.company_name_persian})</span></h3>
+                    <p>${ctx.overview}</p>
+                    <h4>Industry Focus</h4>
+                    <div class="tag-list">${ctx.industry.map(i => `<span class="tag">${i}</span>`).join('')}</div>
+                    <h4>Services</h4>
+                    ${ctx.services.map(s => `<div class="info-item"><strong>${s.name}:</strong> ${s.description}</div>`).join('')}
+                    <h4>Technical Domains</h4>
+                    <div class="tag-list">${ctx.technical_domains.map(t => `<span class="tag tag-tech">${t}</span>`).join('')}</div>
+                    <h4>Industries Served</h4>
+                    <div class="tag-list">${ctx.industries_served.map(i => `<span class="tag tag-industry">${i}</span>`).join('')}</div>
+                    <h4>Notable Projects</h4>
+                    <ul>${ctx.notable_projects.map(p => `<li>${p}</li>`).join('')}</ul>
+                    <h4>Company Values</h4>
+                    <ul>${ctx.values.map(v => `<li>${v}</li>`).join('')}</ul>
+                </div>
+            `;
+        } catch(e) {
+            body.innerHTML = '<p class="error">Failed to load company context.</p>';
+        }
+    }
+});
+</script>
+{% endblock %}

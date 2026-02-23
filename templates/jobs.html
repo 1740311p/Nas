@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}Job Positions{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Job Positions</h1>
+    <button class="btn btn-primary" onclick="document.getElementById('create-modal').classList.add('active')">
+        + New Position
+    </button>
+</div>
+
+<div id="jobs-container" class="jobs-list">
+    <div class="loading-placeholder">Loading positions...</div>
+</div>
+
+<!-- Create Job Modal -->
+<div id="create-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Create New Position</h2>
+            <button class="modal-close" onclick="this.closest('.modal').classList.remove('active')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="create-job-form">
+                <div class="form-group">
+                    <label for="job-title">Job Title *</label>
+                    <input type="text" id="job-title" required placeholder="e.g. Electrical Engineer, Control Systems Specialist">
+                </div>
+                <div class="form-group">
+                    <label for="job-description">Basic Description</label>
+                    <textarea id="job-description" rows="4" placeholder="Describe the role and main responsibilities..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="job-qualifications">Initial Qualifications</label>
+                    <textarea id="job-qualifications" rows="3" placeholder="Key qualifications you're looking for..."></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="this.closest('.modal').classList.remove('active')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Create Position</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Enhanced Job Modal -->
+<div id="enhanced-modal" class="modal">
+    <div class="modal-content modal-lg">
+        <div class="modal-header">
+            <h2>Enhanced Job Description</h2>
+            <button class="modal-close" onclick="this.closest('.modal').classList.remove('active')">&times;</button>
+        </div>
+        <div class="modal-body" id="enhanced-body">
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="this.closest('.modal').classList.remove('active')">Close</button>
+            <button class="btn btn-primary" id="finalize-btn" onclick="finalizeJob()">Approve &amp; Activate</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentJobId = null;
+let currentEnhanced = null;
+
+document.addEventListener('DOMContentLoaded', loadJobs);
+
+document.getElementById('create-job-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const title = document.getElementById('job-title').value.trim();
+    const description = document.getElementById('job-description').value.trim();
+    const qualifications = document.getElementById('job-qualifications').value.trim();
+    if (!title) return showToast('Job title is required', 'error');
+
+    try {
+        const resp = await fetch('/api/jobs', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({title, description, qualifications})
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error);
+        showToast('Position created successfully');
+        document.getElementById('create-modal').classList.remove('active');
+        document.getElementById('create-job-form').reset();
+        loadJobs();
+    } catch(e) {
+        showToast(e.message, 'error');
+    }
+});
+
+async function loadJobs() {
+    try {
+        const resp = await fetch('/api/jobs');
+        const jobs = await resp.json();
+        const container = document.getElementById('jobs-container');
+        if (jobs.length === 0) {
+            container.innerHTML = '<div class="empty-state"><p>No positions created yet. Click <strong>+ New Position</strong> to get started.</p></div>';
+            return;
+        }
+        // Sort by creation date descending
+        jobs.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+        container.innerHTML = jobs.map(j => {
+            const title = j.enhanced?.enhanced_title || j.title;
+            const statusClass = j.status === 'active' ? 'badge-active' : j.status === 'enhanced' ? 'badge-enhanced' : 'badge-draft';
+            const statusLabel = j.status.charAt(0).toUpperCase() + j.status.slice(1);
+            return `
+            <div class="job-card">
+                <div class="job-card-header">
+                    <h3>${title}</h3>
+                    <span class="badge ${statusClass}">${statusLabel}</span>
+                </div>
+                <p>${j.enhanced?.summary || j.description || '<em>No description</em>'}</p>
+                <div class="job-card-meta">
+                    <span>Created: ${new Date(j.created_at).toLocaleDateString()}</span>
+                </div>
+                <div class="job-card-actions">
+                    ${j.status === 'draft' ? `<button class="btn btn-accent btn-sm" onclick="enhanceJob('${j.id}')">Enhance with AI</button>` : ''}
+                    ${j.status === 'enhanced' ? `<button class="btn btn-accent btn-sm" onclick="viewEnhanced('${j.id}')">Review Enhanced</button>` : ''}
+                    ${j.status === 'active' ? `<a href="/analyze/${j.id}" class="btn btn-primary btn-sm">Analyze Resumes</a>` : ''}
+                    <button class="btn btn-danger btn-sm" onclick="deleteJob('${j.id}')">Delete</button>
+                </div>
+            </div>`;
+        }).join('');
+    } catch(e) {
+        showToast('Failed to load positions', 'error');
+    }
+}
+
+async function enhanceJob(jobId) {
+    currentJobId = jobId;
+    showToast('Enhancing job description with AI... This may take a moment.', 'info');
+    try {
+        const resp = await fetch(`/api/jobs/${jobId}/enhance`, {method: 'POST'});
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error);
+        currentEnhanced = data.enhanced;
+        showEnhancedModal(data.enhanced);
+        loadJobs();
+    } catch(e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function viewEnhanced(jobId) {
+    currentJobId = jobId;
+    try {
+        const resp = await fetch(`/api/jobs/${jobId}`);
+        const job = await resp.json();
+        currentEnhanced = job.enhanced;
+        showEnhancedModal(job.enhanced);
+    } catch(e) {
+        showToast('Failed to load job details', 'error');
+    }
+}
+
+function showEnhancedModal(enhanced) {
+    const body = document.getElementById('enhanced-body');
+    body.innerHTML = `
+        <div class="enhanced-preview">
+            <h3>${enhanced.enhanced_title || ''}</h3>
+            <p class="summary">${enhanced.summary || ''}</p>
+
+            ${renderSection('Core Responsibilities', enhanced.core_responsibilities)}
+            ${renderSection('Required Technical Skills', enhanced.technical_skills_required)}
+            ${renderSection('Preferred Technical Skills', enhanced.technical_skills_preferred)}
+            ${renderSection('Soft Skills', enhanced.soft_skills)}
+
+            <div class="info-item"><strong>Experience:</strong> ${enhanced.experience_requirements || ''}</div>
+            <div class="info-item"><strong>Education:</strong> ${enhanced.education_requirements || ''}</div>
+
+            ${renderSection('Industry Competencies', enhanced.industry_competencies)}
+            ${renderSection('Preferred Certifications', enhanced.certifications_preferred)}
+
+            ${enhanced.working_conditions ? `<div class="info-item"><strong>Working Conditions:</strong> ${enhanced.working_conditions}</div>` : ''}
+        </div>
+    `;
+    document.getElementById('enhanced-modal').classList.add('active');
+}
+
+function renderSection(title, items) {
+    if (!items || items.length === 0) return '';
+    return `<h4>${title}</h4><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+}
+
+async function finalizeJob() {
+    if (!currentJobId) return;
+    try {
+        const resp = await fetch(`/api/jobs/${currentJobId}/finalize`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({enhanced: currentEnhanced})
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error);
+        showToast('Position activated successfully');
+        document.getElementById('enhanced-modal').classList.remove('active');
+        loadJobs();
+    } catch(e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function deleteJob(jobId) {
+    if (!confirm('Are you sure you want to delete this position?')) return;
+    try {
+        const resp = await fetch(`/api/jobs/${jobId}`, {method: 'DELETE'});
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error);
+        showToast('Position deleted');
+        loadJobs();
+    } catch(e) {
+        showToast(e.message, 'error');
+    }
+}
+</script>
+{% endblock %}

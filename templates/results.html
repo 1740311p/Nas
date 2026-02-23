@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Analysis Results{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Analysis: {{ analysis.candidate_name }}</h1>
+        <p class="subtitle">Position: {{ analysis.job_title }}</p>
+    </div>
+    <div>
+        <a href="/api/export/{{ analysis.id }}" class="btn btn-secondary" target="_blank">Export PDF</a>
+        <a href="/jobs" class="btn btn-secondary">&larr; Back</a>
+    </div>
+</div>
+
+<div id="results-content">
+    <div class="loading-placeholder">Loading results...</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ANALYSIS = {{ analysis | tojson }};
+document.addEventListener('DOMContentLoaded', () => {
+    const a = ANALYSIS.analysis || {};
+    const container = document.getElementById('results-content');
+    const recClass = a.recommendation === 'PROCEED' ? 'score-high' : a.recommendation === 'MAYBE' ? 'score-mid' : 'score-low';
+
+    let html = `
+    <div class="scores-grid">
+        <div class="score-card score-main ${recClass}">
+            <div class="score-value">${a.overall_score || 0}%</div>
+            <div class="score-label">Overall Match</div>
+            <div class="score-rec">${a.recommendation || 'N/A'}</div>
+        </div>
+        <div class="score-card"><div class="score-value">${a.technical_score || 0}%</div><div class="score-label">Technical</div></div>
+        <div class="score-card"><div class="score-value">${a.experience_score || 0}%</div><div class="score-label">Experience</div></div>
+        <div class="score-card"><div class="score-value">${a.cultural_score || 0}%</div><div class="score-label">Cultural Fit</div></div>
+    </div>
+    <div class="analysis-section"><h3>Summary</h3><p>${a.summary || ''}</p></div>
+    <div class="analysis-section"><h3>Technical Analysis</h3><p>${a.technical_analysis || ''}</p></div>
+    <div class="analysis-section"><h3>Experience Analysis</h3><p>${a.experience_analysis || ''}</p></div>
+    <div class="analysis-section"><h3>Cultural Fit</h3><p>${a.cultural_analysis || ''}</p></div>
+    <div class="analysis-section"><h3>Growth Potential</h3><p>${a.growth_potential || ''}</p></div>
+    `;
+
+    if (a.strengths?.length) html += `<div class="analysis-section"><h3>Strengths</h3><ul class="check-list">${a.strengths.map(s=>`<li>${s}</li>`).join('')}</ul></div>`;
+    if (a.concerns?.length) html += `<div class="analysis-section"><h3>Concerns</h3><ul class="warn-list">${a.concerns.map(c=>`<li>${c}</li>`).join('')}</ul></div>`;
+
+    container.innerHTML = html;
+});
+</script>
+{% endblock %}

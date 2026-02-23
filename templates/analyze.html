@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+{% block title %}Analyze Resumes - {{ job.enhanced.enhanced_title if job.enhanced else job.title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ job.enhanced.enhanced_title if job.enhanced else job.title }}</h1>
+        <p class="subtitle">Upload resumes to analyze candidates for this position</p>
+    </div>
+    <a href="/jobs" class="btn btn-secondary">&larr; Back to Positions</a>
+</div>
+
+<div class="analyze-layout">
+    <!-- Upload Section -->
+    <div class="panel">
+        <h2>Upload Resume</h2>
+        <div id="drop-zone" class="drop-zone">
+            <div class="drop-zone-content">
+                <div class="drop-icon">&#128196;</div>
+                <p>Drag &amp; drop a PDF resume here</p>
+                <p class="text-muted">or</p>
+                <label class="btn btn-primary btn-sm">
+                    Browse Files
+                    <input type="file" id="file-input" accept=".pdf" hidden>
+                </label>
+            </div>
+        </div>
+        <div id="upload-progress" class="progress-container" style="display:none;">
+            <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+            <p id="progress-text">Processing...</p>
+        </div>
+    </div>
+
+    <!-- Parsed Resume Section -->
+    <div class="panel" id="resume-panel" style="display:none;">
+        <div class="panel-header">
+            <h2>Extracted Resume Data</h2>
+            <button class="btn btn-primary btn-sm" id="analyze-btn" onclick="runAnalysis()">Run Analysis</button>
+        </div>
+        <div id="resume-display"></div>
+    </div>
+
+    <!-- Analysis Results Section -->
+    <div class="panel" id="analysis-panel" style="display:none;">
+        <div class="panel-header">
+            <h2>Matching Analysis</h2>
+            <div>
+                <button class="btn btn-secondary btn-sm" id="export-btn" style="display:none;" onclick="exportReport()">Export PDF</button>
+                <button class="btn btn-accent btn-sm" id="questions-btn" style="display:none;" onclick="generateQuestions()">Generate Interview Questions</button>
+            </div>
+        </div>
+        <div id="analysis-display"></div>
+    </div>
+
+    <!-- Interview Questions Section -->
+    <div class="panel" id="questions-panel" style="display:none;">
+        <h2>Interview Questions</h2>
+        <div id="questions-display"></div>
+    </div>
+</div>
+
+<!-- Previous Analyses -->
+<div class="panel" style="margin-top: 2rem;">
+    <h2>Previous Analyses for This Position</h2>
+    <div id="previous-analyses">
+        <div class="loading-placeholder">Loading...</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const JOB_ID = '{{ job.id }}';
+let parsedResumeData = null;
+let currentAnalysisId = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+    setupDropZone();
+    loadPreviousAnalyses();
+});
+
+function setupDropZone() {
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+
+    ['dragenter', 'dragover'].forEach(evt => {
+        dropZone.addEventListener(evt, e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+        dropZone.addEventListener(evt, e => { e.preventDefault(); dropZone.classList.remove('drag-over'); });
+    });
+    dropZone.addEventListener('drop', e => {
+        const files = e.dataTransfer.files;
+        if (files.length > 0) uploadFile(files[0]);
+    });
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files.length > 0) uploadFile(fileInput.files[0]);
+    });
+}
+
+async function uploadFile(file) {
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+        showToast('Only PDF files are accepted', 'error');
+        return;
+    }
+    const progress = document.getElementById('upload-progress');
+    const fill = document.getElementById('progress-fill');
+    const text = document.getElementById('progress-text');
+    progress.style.display = 'block';
+    fill.style.width = '30%';
+    text.textContent = 'Uploading and extracting text...';
+
+    const formData = new FormData();
+    formData.append('resume', file);
+
+    try {
+        fill.style.width = '50%';
+        text.textContent = 'Parsing resume with AI...';
+        const resp = await fetch('/api/upload-resume', {method: 'POST', body: formData});
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error);
+
+        fill.style.width = '100%';
+        text.textContent = 'Resume parsed successfully!';
+        parsedResumeData = data.parsed;
+        displayResume(data.parsed);
+        setTimeout(() => { progress.style.display = 'none'; }, 1500);
+    } catch(e) {
+        fill.style.width = '100%';
+        fill.style.background = '#e74c3c';
+        text.textContent = 'Error: ' + e.message;
+        showToast(e.message, 'error');
+    }
+}
+
+function displayResume(data) {
+    const panel = document.getElementById('resume-panel');
+    const display = document.getElementById('resume-display');
+    panel.style.display = 'block';
+
+    const personal = data.personal_info || {};
+    let html = `<div class="resume-section">
+        <h3>Personal Information</h3>
+        <table class="data-table">
+            ${Object.entries(personal).filter(([k,v]) => v).map(([k,v]) => `<tr><td class="label">${formatLabel(k)}</td><td>${v}</td></tr>`).join('')}
+        </table>
+    </div>`;
+
+    if (data.summary) {
+        html += `<div class="resume-section"><h3>Summary</h3><p>${data.summary}</p></div>`;
+    }
+
+    if (data.education && data.education.length) {
+        html += `<div class="resume-section"><h3>Education</h3><table class="data-table">
+            <thead><tr><th>Degree</th><th>Field</th><th>Institution</th><th>Year</th></tr></thead>
+            <tbody>${data.education.map(e => `<tr><td>${e.degree||''}</td><td>${e.field||''}</td><td>${e.institution||''}</td><td>${e.year||''}</td></tr>`).join('')}</tbody>
+        </table></div>`;
+    }
+
+    if (data.work_experience && data.work_experience.length) {
+        html += `<div class="resume-section"><h3>Work Experience</h3>`;
+        data.work_experience.forEach(w => {
+            html += `<div class="experience-item">
+                <div class="exp-header"><strong>${w.position||''}</strong> at ${w.company||''} <span class="text-muted">(${w.duration||''})</span></div>
+                ${w.responsibilities && w.responsibilities.length ? `<ul>${w.responsibilities.map(r => `<li>${r}</li>`).join('')}</ul>` : ''}
+            </div>`;
+        });
+        html += `</div>`;
+    }
+
+    if (data.technical_skills && data.technical_skills.length) {
+        html += `<div class="resume-section"><h3>Technical Skills</h3><div class="tag-list">${data.technical_skills.map(s => `<span class="tag tag-tech">${s}</span>`).join('')}</div></div>`;
+    }
+
+    if (data.certifications && data.certifications.length) {
+        html += `<div class="resume-section"><h3>Certifications</h3><ul>${data.certifications.map(c => `<li>${c}</li>`).join('')}</ul></div>`;
+    }
+
+    if (data.languages && data.languages.length) {
+        html += `<div class="resume-section"><h3>Languages</h3><table class="data-table">
+            <thead><tr><th>Language</th><th>Proficiency</th></tr></thead>
+            <tbody>${data.languages.map(l => `<tr><td>${l.language||''}</td><td>${l.proficiency||''}</td></tr>`).join('')}</tbody>
+        </table></div>`;
+    }
+
+    if (data.projects && data.projects.length) {
+        html += `<div class="resume-section"><h3>Projects</h3>`;
+        data.projects.forEach(p => {
+            html += `<div class="experience-item"><strong>${p.name||''}</strong><p>${p.description||''}</p>
+            ${p.technologies && p.technologies.length ? `<div class="tag-list">${p.technologies.map(t => `<span class="tag">${t}</span>`).join('')}</div>` : ''}</div>`;
+        });
+        html += `</div>`;
+    }
+
+    display.innerHTML = html;
+}
+
+function formatLabel(key) {
+    return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+
+async function runAnalysis() {
+    if (!parsedResumeData) { showToast('Please upload a resume first', 'error'); return; }
+    const btn = document.getElementById('analyze-btn');
+    btn.disabled = true;
+    btn.textContent = 'Analyzing...';
+    showToast('Running semantic analysis... This may take a moment.', 'info');
+
+    try {
+        const resp = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({job_id: JOB_ID, resume_data: parsedResumeData})
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error);
+        currentAnalysisId = data.analysis_id;
+        displayAnalysis(data);
+        btn.textContent = 'Run Analysis';
+        btn.disabled = false;
+    } catch(e) {
+        showToast(e.message, 'error');
+        btn.textContent = 'Run Analysis';
+        btn.disabled = false;
+    }
+}
+
+function displayAnalysis(data) {
+    const panel = document.getElementById('analysis-panel');
+    const display = document.getElementById('analysis-display');
+    panel.style.display = 'block';
+
+    const recClass = data.recommendation === 'PROCEED' ? 'score-high' : data.recommendation === 'MAYBE' ? 'score-mid' : 'score-low';
+
+    let html = `
+    <div class="scores-grid">
+        <div class="score-card score-main ${recClass}">
+            <div class="score-value">${data.overall_score}%</div>
+            <div class="score-label">Overall Match</div>
+            <div class="score-rec">${data.recommendation}</div>
+        </div>
+        <div class="score-card">
+            <div class="score-value">${data.technical_score}%</div>
+            <div class="score-label">Technical Skills</div>
+        </div>
+        <div class="score-card">
+            <div class="score-value">${data.experience_score}%</div>
+            <div class="score-label">Experience</div>
+        </div>
+        <div class="score-card">
+            <div class="score-value">${data.cultural_score}%</div>
+            <div class="score-label">Cultural Fit</div>
+        </div>
+    </div>
+
+    <div class="analysis-section"><h3>Executive Summary</h3><p>${data.summary || ''}</p></div>
+    <div class="analysis-section"><h3>Technical Analysis</h3><p>${data.technical_analysis || ''}</p></div>
+    <div class="analysis-section"><h3>Experience Analysis</h3><p>${data.experience_analysis || ''}</p></div>
+    <div class="analysis-section"><h3>Cultural Fit</h3><p>${data.cultural_analysis || ''}</p></div>
+    <div class="analysis-section"><h3>Growth Potential</h3><p>${data.growth_potential || ''}</p></div>
+    `;
+
+    if (data.strengths && data.strengths.length) {
+        html += `<div class="analysis-section"><h3>Key Strengths</h3><ul class="check-list">${data.strengths.map(s => `<li>${s}</li>`).join('')}</ul></div>`;
+    }
+    if (data.concerns && data.concerns.length) {
+        html += `<div class="analysis-section"><h3>Concerns</h3><ul class="warn-list">${data.concerns.map(c => `<li>${c}</li>`).join('')}</ul></div>`;
+    }
+    if (data.skill_gaps && data.skill_gaps.length) {
+        html += `<div class="analysis-section"><h3>Skill Gaps</h3><div class="tag-list">${data.skill_gaps.map(s => `<span class="tag tag-gap">${s}</span>`).join('')}</div></div>`;
+    }
+    if (data.transferable_skills && data.transferable_skills.length) {
+        html += `<div class="analysis-section"><h3>Transferable Skills</h3><div class="tag-list">${data.transferable_skills.map(s => `<span class="tag tag-tech">${s}</span>`).join('')}</div></div>`;
+    }
+
+    display.innerHTML = html;
+    document.getElementById('export-btn').style.display = 'inline-block';
+    if (data.overall_score >= 60) {
+        document.getElementById('questions-btn').style.display = 'inline-block';
+    }
+    panel.scrollIntoView({behavior: 'smooth'});
+}
+
+async function generateQuestions() {
+    if (!currentAnalysisId) return;
+    const btn = document.getElementById('questions-btn');
+    btn.disabled = true;
+    btn.textContent = 'Generating...';
+    showToast('Generating tailored interview questions...', 'info');
+
+    try {
+        const resp = await fetch('/api/interview-questions', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({analysis_id: currentAnalysisId})
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error);
+        displayQuestions(data);
+        btn.textContent = 'Generate Interview Questions';
+        btn.disabled = false;
+    } catch(e) {
+        showToast(e.message, 'error');
+        btn.textContent = 'Generate Interview Questions';
+        btn.disabled = false;
+    }
+}
+
+function displayQuestions(data) {
+    const panel = document.getElementById('questions-panel');
+    const display = document.getElementById('questions-display');
+    panel.style.display = 'block';
+
+    let html = '';
+    if (data.questions && data.questions.length) {
+        html += data.questions.map((q, i) => {
+            const typeClass = `q-type-${q.type || 'general'}`;
+            return `
+            <div class="question-card">
+                <div class="question-header">
+                    <span class="question-num">${i + 1}</span>
+                    <span class="question-type ${typeClass}">${(q.type||'general').charAt(0).toUpperCase() + (q.type||'general').slice(1)}</span>
+                </div>
+                <p class="question-text">${q.question}</p>
+                <div class="question-details">
+                    <div><strong>Purpose:</strong> ${q.purpose || ''}</div>
+                    <div><strong>Evaluation:</strong> ${q.evaluation_rubric || ''}</div>
+                    ${q.follow_ups && q.follow_ups.length ? `<div><strong>Follow-ups:</strong><ul>${q.follow_ups.map(f => `<li>${f}</li>`).join('')}</ul></div>` : ''}
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    if (data.interview_tips) {
+        html += `<div class="analysis-section" style="margin-top:1rem;"><h3>Interview Tips</h3><p>${data.interview_tips}</p></div>`;
+    }
+
+    display.innerHTML = html;
+    panel.scrollIntoView({behavior: 'smooth'});
+}
+
+function exportReport() {
+    if (!currentAnalysisId) return;
+    window.open(`/api/export/${currentAnalysisId}`, '_blank');
+}
+
+async function loadPreviousAnalyses() {
+    try {
+        const resp = await fetch('/api/jobs');
+        const jobs = await resp.json();
+        // Get analyses for all jobs and filter
+        const allResp = await fetch('/api/stats');
+        // Simple: just list them
+        const container = document.getElementById('previous-analyses');
+        // Fetch all analyses
+        const analysesResp = await fetch('/api/jobs');
+        // For now, use a dedicated endpoint approach - just show message
+        container.innerHTML = '<p class="text-muted">Previous analyses will appear here after you analyze resumes.</p>';
+    } catch(e) {
+        console.error(e);
+    }
+}
+</script>
+{% endblock %}

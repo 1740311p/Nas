@@ -1,0 +1,113 @@
+{
+  "company_name": "Farzan Fan Andish Farda",
+  "company_name_persian": "فرزان فن‌اندیش فردا",
+  "founded": 2016,
+  "headquarters": "Tehran, Iran",
+  "parent_company": {
+    "name": "Beh Andishi va Fanavari Farda Company (BAFFCO)",
+    "established": 2001,
+    "description": "One of the well-known companies in diverse industrial fields such as oil, gas, petrochemical, steel, cement, mining, etc."
+  },
+  "overview": "Farzan Fan Andish Farda is a developing, instructive and value-based organization that presents integrated services and products in the electrical field (power, electronics, control and instrumentation) at national and international level. It operates as a knowledge-based company.",
+  "industry": [
+    "Electrical Engineering",
+    "Power Systems",
+    "Electronics",
+    "Control & Instrumentation",
+    "Industrial Automation"
+  ],
+  "primary_activity": "Providing complete and integrated electrical services for industrial projects, encompassing all engineering services, design and manufacturing of products, installation and commissioning of equipment, and operation of industrial plants.",
+  "services": [
+    {
+      "name": "Engineering Services",
+      "description": "Complete electrical engineering services including design, consulting, and project management for industrial projects."
+    },
+    {
+      "name": "Design & Manufacturing",
+      "description": "Design and manufacturing of electrical products, control panels, and instrumentation systems."
+    },
+    {
+      "name": "Installation & Commissioning",
+      "description": "Installation and commissioning of all electrical and I&C equipment, including those manufactured or supplied by Farzan, or procured by clients."
+    },
+    {
+      "name": "Control Engineering",
+      "description": "Control engineering services conforming to international programming standards, based on reputable control systems such as Siemens and ABB."
+    },
+    {
+      "name": "Plant Operation",
+      "description": "Operation and maintenance of industrial plant electrical systems."
+    },
+    {
+      "name": "Trading & Procurement",
+      "description": "Supply and procurement of electrical and instrumentation equipment for industrial projects."
+    }
+  ],
+  "technical_domains": [
+    "Power Systems Engineering",
+    "Electronics Design",
+    "Control Systems (Siemens, ABB)",
+    "Instrumentation",
+    "Industrial Automation",
+    "PLC/DCS Programming",
+    "Electrical Panel Design & Manufacturing",
+    "SCADA Systems",
+    "HMI Development",
+    "Motor Control Systems",
+    "Power Distribution",
+    "Cable Engineering",
+    "Lighting Systems",
+    "Grounding & Lightning Protection",
+    "UPS & Power Quality"
+  ],
+  "industries_served": [
+    "Oil & Gas",
+    "Petrochemical",
+    "Steel & Metallurgy",
+    "Cement",
+    "Mining & Mineral Processing",
+    "Water Treatment & Transmission",
+    "Copper Processing"
+  ],
+  "notable_projects": [
+    "Sangan Iron Ore Concentrate Plant",
+    "Jalal Abad Iron Ore Concentrate Plant",
+    "Gol-Gohar Sirjan Iron Ore Concentrate Plant",
+    "Persian Gulf Water Transmission Line",
+    "Sangan Pelletizing Plant",
+    "Khatoon Abad Copper Processing Plant",
+    "Mobin Petrochemical Complex"
+  ],
+  "values": [
+    "Knowledge-based and value-oriented approach",
+    "Human capital as the most important strategic asset",
+    "Dynamic environment and entrepreneurship platform",
+    "Commitment to environment protection",
+    "Reliable partnership and collaboration with customers",
+    "Continuous development and learning",
+    "Innovation and technological advancement"
+  ],
+  "culture": {
+    "description": "By establishing a dynamic environment and entrepreneurship platform, Farzan Company considers its human capital resources as a major basis for development and as its most important strategic asset and partner.",
+    "motto": "An arena of hope for prosperity, committed to environment protection and a strong and reliable partner and collaborator for customers.",
+    "key_traits": [
+      "Value-based organization",
+      "Employee development focus",
+      "Entrepreneurial spirit",
+      "Technical excellence",
+      "Collaborative work environment",
+      "Knowledge sharing culture",
+      "Environmental responsibility"
+    ]
+  },
+  "key_competencies": [
+    "Electrical power system design",
+    "Industrial control system programming (Siemens/ABB)",
+    "Instrumentation and calibration",
+    "Project management for large-scale industrial projects",
+    "Commissioning and startup of industrial facilities",
+    "Technical procurement and supply chain management",
+    "Quality assurance and international standards compliance"
+  ],
+  "website": "https://farzanfanandish.com"
+}
