@@ -107,15 +107,21 @@ async function uploadFile(file) {
     const fill = document.getElementById('progress-fill');
     const text = document.getElementById('progress-text');
     progress.style.display = 'block';
-    fill.style.width = '30%';
-    text.textContent = 'Uploading and extracting text...';
+    fill.style.width = '20%';
+    fill.className = 'progress-fill';
+    text.textContent = 'Uploading file...';
 
     const formData = new FormData();
     formData.append('resume', file);
 
     try {
-        fill.style.width = '50%';
-        text.textContent = 'Parsing resume with AI...';
+        fill.style.width = '40%';
+        text.textContent = 'Extracting text from PDF...';
+
+        await new Promise(r => setTimeout(r, 300));
+        fill.style.width = '60%';
+        text.textContent = 'Parsing resume with AI... This may take a moment.';
+
         const resp = await fetch('/api/upload-resume', {method: 'POST', body: formData});
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.error);
@@ -124,10 +130,10 @@ async function uploadFile(file) {
         text.textContent = 'Resume parsed successfully!';
         parsedResumeData = data.parsed;
         displayResume(data.parsed);
-        setTimeout(() => { progress.style.display = 'none'; }, 1500);
+        setTimeout(() => { progress.style.display = 'none'; }, 2000);
     } catch(e) {
         fill.style.width = '100%';
-        fill.style.background = '#e74c3c';
+        fill.classList.add('progress-error');
         text.textContent = 'Error: ' + e.message;
         showToast(e.message, 'error');
     }
@@ -142,18 +148,18 @@ function displayResume(data) {
     let html = `<div class="resume-section">
         <h3>Personal Information</h3>
         <table class="data-table">
-            ${Object.entries(personal).filter(([k,v]) => v).map(([k,v]) => `<tr><td class="label">${formatLabel(k)}</td><td>${v}</td></tr>`).join('')}
+            ${Object.entries(personal).filter(([k,v]) => v).map(([k,v]) => `<tr><td class="label">${escapeHtml(formatLabel(k))}</td><td>${escapeHtml(String(v))}</td></tr>`).join('')}
         </table>
     </div>`;
 
     if (data.summary) {
-        html += `<div class="resume-section"><h3>Summary</h3><p>${data.summary}</p></div>`;
+        html += `<div class="resume-section"><h3>Summary</h3><p>${escapeHtml(data.summary)}</p></div>`;
     }
 
     if (data.education && data.education.length) {
         html += `<div class="resume-section"><h3>Education</h3><table class="data-table">
             <thead><tr><th>Degree</th><th>Field</th><th>Institution</th><th>Year</th></tr></thead>
-            <tbody>${data.education.map(e => `<tr><td>${e.degree||''}</td><td>${e.field||''}</td><td>${e.institution||''}</td><td>${e.year||''}</td></tr>`).join('')}</tbody>
+            <tbody>${data.education.map(e => `<tr><td>${escapeHtml(e.degree||'')}</td><td>${escapeHtml(e.field||'')}</td><td>${escapeHtml(e.institution||'')}</td><td>${escapeHtml(e.year||'')}</td></tr>`).join('')}</tbody>
         </table></div>`;
     }
 
@@ -161,42 +167,61 @@ function displayResume(data) {
         html += `<div class="resume-section"><h3>Work Experience</h3>`;
         data.work_experience.forEach(w => {
             html += `<div class="experience-item">
-                <div class="exp-header"><strong>${w.position||''}</strong> at ${w.company||''} <span class="text-muted">(${w.duration||''})</span></div>
-                ${w.responsibilities && w.responsibilities.length ? `<ul>${w.responsibilities.map(r => `<li>${r}</li>`).join('')}</ul>` : ''}
+                <div class="exp-header"><strong>${escapeHtml(w.position||'')}</strong> at ${escapeHtml(w.company||'')} <span class="text-muted">(${escapeHtml(w.duration||'')})</span></div>
+                ${w.responsibilities && w.responsibilities.length ? `<ul>${w.responsibilities.map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>` : ''}
             </div>`;
         });
         html += `</div>`;
     }
 
     if (data.technical_skills && data.technical_skills.length) {
-        html += `<div class="resume-section"><h3>Technical Skills</h3><div class="tag-list">${data.technical_skills.map(s => `<span class="tag tag-tech">${s}</span>`).join('')}</div></div>`;
+        html += `<div class="resume-section"><h3>Technical Skills</h3><div class="tag-list">${data.technical_skills.map(s => `<span class="tag tag-tech">${escapeHtml(s)}</span>`).join('')}</div></div>`;
+    }
+
+    if (data.soft_skills && data.soft_skills.length) {
+        html += `<div class="resume-section"><h3>Soft Skills</h3><div class="tag-list">${data.soft_skills.map(s => `<span class="tag">${escapeHtml(s)}</span>`).join('')}</div></div>`;
     }
 
     if (data.certifications && data.certifications.length) {
-        html += `<div class="resume-section"><h3>Certifications</h3><ul>${data.certifications.map(c => `<li>${c}</li>`).join('')}</ul></div>`;
+        html += `<div class="resume-section"><h3>Certifications</h3><ul>${data.certifications.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul></div>`;
     }
 
     if (data.languages && data.languages.length) {
         html += `<div class="resume-section"><h3>Languages</h3><table class="data-table">
             <thead><tr><th>Language</th><th>Proficiency</th></tr></thead>
-            <tbody>${data.languages.map(l => `<tr><td>${l.language||''}</td><td>${l.proficiency||''}</td></tr>`).join('')}</tbody>
+            <tbody>${data.languages.map(l => `<tr><td>${escapeHtml(l.language||'')}</td><td>${escapeHtml(l.proficiency||'')}</td></tr>`).join('')}</tbody>
         </table></div>`;
     }
 
     if (data.projects && data.projects.length) {
         html += `<div class="resume-section"><h3>Projects</h3>`;
         data.projects.forEach(p => {
-            html += `<div class="experience-item"><strong>${p.name||''}</strong><p>${p.description||''}</p>
-            ${p.technologies && p.technologies.length ? `<div class="tag-list">${p.technologies.map(t => `<span class="tag">${t}</span>`).join('')}</div>` : ''}</div>`;
+            html += `<div class="experience-item"><strong>${escapeHtml(p.name||'')}</strong><p>${escapeHtml(p.description||'')}</p>
+            ${p.technologies && p.technologies.length ? `<div class="tag-list">${p.technologies.map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}</div>`;
         });
         html += `</div>`;
     }
 
+    if (data.publications && data.publications.length) {
+        html += `<div class="resume-section"><h3>Publications</h3><ul>${data.publications.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>`;
+    }
+
+    if (data.awards && data.awards.length) {
+        html += `<div class="resume-section"><h3>Awards</h3><ul>${data.awards.map(a => `<li>${escapeHtml(a)}</li>`).join('')}</ul></div>`;
+    }
+
     display.innerHTML = html;
+    panel.scrollIntoView({behavior: 'smooth'});
 }
 
 function formatLabel(key) {
     return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
 }
 
 async function runAnalysis() {
@@ -216,6 +241,7 @@ async function runAnalysis() {
         if (!resp.ok) throw new Error(data.error);
         currentAnalysisId = data.analysis_id;
         displayAnalysis(data);
+        loadPreviousAnalyses();
         btn.textContent = 'Run Analysis';
         btn.disabled = false;
     } catch(e) {
@@ -237,7 +263,7 @@ function displayAnalysis(data) {
         <div class="score-card score-main ${recClass}">
             <div class="score-value">${data.overall_score}%</div>
             <div class="score-label">Overall Match</div>
-            <div class="score-rec">${data.recommendation}</div>
+            <div class="score-rec">${escapeHtml(data.recommendation)}</div>
         </div>
         <div class="score-card">
             <div class="score-value">${data.technical_score}%</div>
@@ -253,24 +279,24 @@ function displayAnalysis(data) {
         </div>
     </div>
 
-    <div class="analysis-section"><h3>Executive Summary</h3><p>${data.summary || ''}</p></div>
-    <div class="analysis-section"><h3>Technical Analysis</h3><p>${data.technical_analysis || ''}</p></div>
-    <div class="analysis-section"><h3>Experience Analysis</h3><p>${data.experience_analysis || ''}</p></div>
-    <div class="analysis-section"><h3>Cultural Fit</h3><p>${data.cultural_analysis || ''}</p></div>
-    <div class="analysis-section"><h3>Growth Potential</h3><p>${data.growth_potential || ''}</p></div>
+    <div class="analysis-section"><h3>Executive Summary</h3><p>${escapeHtml(data.summary || '')}</p></div>
+    <div class="analysis-section"><h3>Technical Analysis</h3><p>${escapeHtml(data.technical_analysis || '')}</p></div>
+    <div class="analysis-section"><h3>Experience Analysis</h3><p>${escapeHtml(data.experience_analysis || '')}</p></div>
+    <div class="analysis-section"><h3>Cultural Fit</h3><p>${escapeHtml(data.cultural_analysis || '')}</p></div>
+    <div class="analysis-section"><h3>Growth Potential</h3><p>${escapeHtml(data.growth_potential || '')}</p></div>
     `;
 
     if (data.strengths && data.strengths.length) {
-        html += `<div class="analysis-section"><h3>Key Strengths</h3><ul class="check-list">${data.strengths.map(s => `<li>${s}</li>`).join('')}</ul></div>`;
+        html += `<div class="analysis-section"><h3>Key Strengths</h3><ul class="check-list">${data.strengths.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ul></div>`;
     }
     if (data.concerns && data.concerns.length) {
-        html += `<div class="analysis-section"><h3>Concerns</h3><ul class="warn-list">${data.concerns.map(c => `<li>${c}</li>`).join('')}</ul></div>`;
+        html += `<div class="analysis-section"><h3>Concerns</h3><ul class="warn-list">${data.concerns.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul></div>`;
     }
     if (data.skill_gaps && data.skill_gaps.length) {
-        html += `<div class="analysis-section"><h3>Skill Gaps</h3><div class="tag-list">${data.skill_gaps.map(s => `<span class="tag tag-gap">${s}</span>`).join('')}</div></div>`;
+        html += `<div class="analysis-section"><h3>Skill Gaps</h3><div class="tag-list">${data.skill_gaps.map(s => `<span class="tag tag-gap">${escapeHtml(s)}</span>`).join('')}</div></div>`;
     }
     if (data.transferable_skills && data.transferable_skills.length) {
-        html += `<div class="analysis-section"><h3>Transferable Skills</h3><div class="tag-list">${data.transferable_skills.map(s => `<span class="tag tag-tech">${s}</span>`).join('')}</div></div>`;
+        html += `<div class="analysis-section"><h3>Transferable Skills</h3><div class="tag-list">${data.transferable_skills.map(s => `<span class="tag tag-tech">${escapeHtml(s)}</span>`).join('')}</div></div>`;
     }
 
     display.innerHTML = html;
@@ -319,20 +345,20 @@ function displayQuestions(data) {
             <div class="question-card">
                 <div class="question-header">
                     <span class="question-num">${i + 1}</span>
-                    <span class="question-type ${typeClass}">${(q.type||'general').charAt(0).toUpperCase() + (q.type||'general').slice(1)}</span>
+                    <span class="question-type ${typeClass}">${escapeHtml((q.type||'general').charAt(0).toUpperCase() + (q.type||'general').slice(1))}</span>
                 </div>
-                <p class="question-text">${q.question}</p>
+                <p class="question-text">${escapeHtml(q.question)}</p>
                 <div class="question-details">
-                    <div><strong>Purpose:</strong> ${q.purpose || ''}</div>
-                    <div><strong>Evaluation:</strong> ${q.evaluation_rubric || ''}</div>
-                    ${q.follow_ups && q.follow_ups.length ? `<div><strong>Follow-ups:</strong><ul>${q.follow_ups.map(f => `<li>${f}</li>`).join('')}</ul></div>` : ''}
+                    <div><strong>Purpose:</strong> ${escapeHtml(q.purpose || '')}</div>
+                    <div><strong>Evaluation:</strong> ${escapeHtml(q.evaluation_rubric || '')}</div>
+                    ${q.follow_ups && q.follow_ups.length ? `<div><strong>Follow-ups:</strong><ul>${q.follow_ups.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul></div>` : ''}
                 </div>
             </div>`;
         }).join('');
     }
 
     if (data.interview_tips) {
-        html += `<div class="analysis-section" style="margin-top:1rem;"><h3>Interview Tips</h3><p>${data.interview_tips}</p></div>`;
+        html += `<div class="analysis-section" style="margin-top:1rem;"><h3>Interview Tips</h3><p>${escapeHtml(data.interview_tips)}</p></div>`;
     }
 
     display.innerHTML = html;
@@ -345,19 +371,66 @@ function exportReport() {
 }
 
 async function loadPreviousAnalyses() {
+    const container = document.getElementById('previous-analyses');
     try {
-        const resp = await fetch('/api/jobs');
-        const jobs = await resp.json();
-        // Get analyses for all jobs and filter
-        const allResp = await fetch('/api/stats');
-        // Simple: just list them
-        const container = document.getElementById('previous-analyses');
-        // Fetch all analyses
-        const analysesResp = await fetch('/api/jobs');
-        // For now, use a dedicated endpoint approach - just show message
-        container.innerHTML = '<p class="text-muted">Previous analyses will appear here after you analyze resumes.</p>';
+        const resp = await fetch(`/api/analyses?job_id=${JOB_ID}`);
+        const analyses = await resp.json();
+        if (analyses.length === 0) {
+            container.innerHTML = '<div class="empty-state"><p>No previous analyses for this position yet.</p></div>';
+            return;
+        }
+        container.innerHTML = `
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Candidate</th>
+                        <th>Overall Score</th>
+                        <th>Technical</th>
+                        <th>Experience</th>
+                        <th>Cultural Fit</th>
+                        <th>Recommendation</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${analyses.map(a => {
+                        const analysis = a.analysis || {};
+                        const recClass = analysis.recommendation === 'PROCEED' ? 'badge-active' : analysis.recommendation === 'MAYBE' ? 'badge-enhanced' : 'badge-draft';
+                        return `<tr>
+                            <td><strong>${escapeHtml(a.candidate_name || 'Unknown')}</strong></td>
+                            <td><strong>${analysis.overall_score || 0}%</strong></td>
+                            <td>${analysis.technical_score || 0}%</td>
+                            <td>${analysis.experience_score || 0}%</td>
+                            <td>${analysis.cultural_score || 0}%</td>
+                            <td><span class="badge ${recClass}">${escapeHtml(analysis.recommendation || 'N/A')}</span></td>
+                            <td class="text-muted">${a.created_at ? new Date(a.created_at).toLocaleDateString() : ''}</td>
+                            <td>
+                                <a href="/results/${a.id}" class="btn btn-primary btn-sm">View</a>
+                                <a href="/api/export/${a.id}" class="btn btn-secondary btn-sm" target="_blank">PDF</a>
+                                <button class="btn btn-danger btn-sm" onclick="deleteAnalysis('${a.id}')">Delete</button>
+                            </td>
+                        </tr>`;
+                    }).join('')}
+                </tbody>
+            </table>
+        `;
     } catch(e) {
+        container.innerHTML = '<p class="text-muted">Failed to load previous analyses.</p>';
         console.error(e);
+    }
+}
+
+async function deleteAnalysis(analysisId) {
+    if (!confirm('Are you sure you want to delete this analysis?')) return;
+    try {
+        const resp = await fetch(`/api/analyses/${analysisId}`, {method: 'DELETE'});
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error);
+        showToast('Analysis deleted');
+        loadPreviousAnalyses();
+    } catch(e) {
+        showToast(e.message, 'error');
     }
 }
 </script>

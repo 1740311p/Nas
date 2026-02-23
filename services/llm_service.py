@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import requests
 
@@ -26,15 +27,55 @@ def _call_deepseek(messages, temperature=0.7, max_tokens=4000):
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
-    resp = requests.post(
-        f"{DEEPSEEK_BASE_URL}/chat/completions",
-        headers=headers,
-        json=payload,
-        timeout=120,
-    )
-    resp.raise_for_status()
+    try:
+        resp = requests.post(
+            f"{DEEPSEEK_BASE_URL}/chat/completions",
+            headers=headers,
+            json=payload,
+            timeout=120,
+        )
+        resp.raise_for_status()
+    except requests.exceptions.Timeout:
+        raise ValueError("DeepSeek API request timed out. Please try again.")
+    except requests.exceptions.ConnectionError:
+        raise ValueError("Could not connect to DeepSeek API. Check your internet connection.")
+    except requests.exceptions.HTTPError as e:
+        status = e.response.status_code if e.response else "unknown"
+        if status == 401:
+            raise ValueError("Invalid DeepSeek API key. Check your .env configuration.")
+        elif status == 429:
+            raise ValueError("DeepSeek API rate limit exceeded. Please wait and try again.")
+        elif status == 402:
+            raise ValueError("DeepSeek API quota exceeded. Check your account balance.")
+        raise ValueError(f"DeepSeek API error (HTTP {status}). Please try again.")
+
     data = resp.json()
     return data["choices"][0]["message"]["content"]
+
+
+def _extract_json(raw_text):
+    """Extract JSON from LLM response, handling markdown code blocks."""
+    text = raw_text.strip()
+    # Handle ```json ... ``` blocks
+    if text.startswith("```"):
+        lines = text.split("\n")
+        lines = lines[1:]  # remove opening ```json
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        text = "\n".join(lines)
+    # Try direct parse
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
+    # Try to find JSON object in the text
+    match = re.search(r'\{[\s\S]*\}', text)
+    if match:
+        try:
+            return json.loads(match.group())
+        except json.JSONDecodeError:
+            pass
+    raise json.JSONDecodeError("Could not extract valid JSON from LLM response", text, 0)
 
 
 def enhance_job_description(title, description, qualifications):
@@ -82,15 +123,7 @@ Provide a comprehensive, enhanced job description with detailed requirements."""
         {"role": "user", "content": user_prompt},
     ]
     raw = _call_deepseek(messages, temperature=0.5, max_tokens=3000)
-    # Extract JSON from response (handle markdown code blocks)
-    text = raw.strip()
-    if text.startswith("```"):
-        lines = text.split("\n")
-        lines = lines[1:]  # remove opening ```json
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        text = "\n".join(lines)
-    return json.loads(text)
+    return _extract_json(raw)
 
 
 def analyze_candidate(job_data, resume_data):
@@ -142,14 +175,7 @@ Provide a comprehensive matching analysis."""
         {"role": "user", "content": user_prompt},
     ]
     raw = _call_deepseek(messages, temperature=0.3, max_tokens=4000)
-    text = raw.strip()
-    if text.startswith("```"):
-        lines = text.split("\n")
-        lines = lines[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        text = "\n".join(lines)
-    return json.loads(text)
+    return _extract_json(raw)
 
 
 def generate_interview_questions(job_data, resume_data, analysis_data):
@@ -200,11 +226,4 @@ Focus questions on:
         {"role": "user", "content": user_prompt},
     ]
     raw = _call_deepseek(messages, temperature=0.5, max_tokens=4000)
-    text = raw.strip()
-    if text.startswith("```"):
-        lines = text.split("\n")
-        lines = lines[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        text = "\n".join(lines)
-    return json.loads(text)
+    return _extract_json(raw)

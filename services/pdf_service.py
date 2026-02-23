@@ -1,26 +1,26 @@
 import os
 import json
 import pdfplumber
-import requests
 
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
-DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1")
+from services.llm_service import _call_deepseek, _extract_json
 
 
 def extract_text_from_pdf(filepath):
+    """Extract text from a PDF file using pdfplumber."""
     text = ""
-    with pdfplumber.open(filepath) as pdf:
-        for page in pdf.pages:
-            page_text = page.extract_text()
-            if page_text:
-                text += page_text + "\n"
+    try:
+        with pdfplumber.open(filepath) as pdf:
+            for page in pdf.pages:
+                page_text = page.extract_text()
+                if page_text:
+                    text += page_text + "\n"
+    except Exception as e:
+        raise ValueError(f"Failed to read PDF file: {str(e)}")
     return text.strip()
 
 
 def parse_resume_with_llm(raw_text):
-    if not DEEPSEEK_API_KEY:
-        raise ValueError("DEEPSEEK_API_KEY is not set.")
-
+    """Parse raw resume text into structured JSON using DeepSeek LLM."""
     system_prompt = """You are an expert resume parser. Extract structured data from the raw resume text.
 Be thorough and extract every piece of information available.
 
@@ -78,31 +78,9 @@ If a field has no data, use an empty string or empty array as appropriate."""
 
 {raw_text}"""
 
-    headers = {
-        "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
-        "Content-Type": "application/json",
-    }
-    payload = {
-        "model": "deepseek-chat",
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-        "temperature": 0.2,
-        "max_tokens": 3000,
-    }
-    resp = requests.post(
-        f"{DEEPSEEK_BASE_URL}/chat/completions",
-        headers=headers,
-        json=payload,
-        timeout=120,
-    )
-    resp.raise_for_status()
-    raw = resp.json()["choices"][0]["message"]["content"].strip()
-    if raw.startswith("```"):
-        lines = raw.split("\n")
-        lines = lines[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        raw = "\n".join(lines)
-    return json.loads(raw)
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ]
+    raw = _call_deepseek(messages, temperature=0.2, max_tokens=3000)
+    return _extract_json(raw)

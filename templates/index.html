@@ -49,6 +49,13 @@
             <div class="loading-placeholder">Loading...</div>
         </div>
     </div>
+
+    <div class="recent-section">
+        <h2>Recent Analyses</h2>
+        <div id="recent-analyses-list">
+            <div class="loading-placeholder">Loading...</div>
+        </div>
+    </div>
 </div>
 
 <!-- Company Context Modal -->
@@ -67,9 +74,16 @@
 
 {% block scripts %}
 <script>
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     loadStats();
     loadActiveJobs();
+    loadRecentAnalyses();
 });
 
 async function loadStats() {
@@ -98,10 +112,10 @@ async function loadActiveJobs() {
         container.innerHTML = active.map(j => `
             <div class="job-card">
                 <div class="job-card-header">
-                    <h3>${j.enhanced?.enhanced_title || j.title}</h3>
+                    <h3>${escapeHtml(j.enhanced?.enhanced_title || j.title)}</h3>
                     <span class="badge badge-active">Active</span>
                 </div>
-                <p>${j.enhanced?.summary || j.description || ''}</p>
+                <p>${escapeHtml(j.enhanced?.summary || j.description || '')}</p>
                 <div class="job-card-actions">
                     <a href="/analyze/${j.id}" class="btn btn-primary btn-sm">Analyze Resumes</a>
                 </div>
@@ -109,6 +123,53 @@ async function loadActiveJobs() {
         `).join('');
     } catch(e) {
         console.error('Failed to load jobs', e);
+    }
+}
+
+async function loadRecentAnalyses() {
+    const container = document.getElementById('recent-analyses-list');
+    try {
+        const resp = await fetch('/api/analyses');
+        const analyses = await resp.json();
+        if (analyses.length === 0) {
+            container.innerHTML = '<div class="empty-state"><p>No analyses yet. Upload a resume to a job position to get started.</p></div>';
+            return;
+        }
+        const recent = analyses.slice(0, 10);
+        container.innerHTML = `
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Candidate</th>
+                        <th>Position</th>
+                        <th>Score</th>
+                        <th>Recommendation</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${recent.map(a => {
+                        const analysis = a.analysis || {};
+                        const recClass = analysis.recommendation === 'PROCEED' ? 'badge-active' : analysis.recommendation === 'MAYBE' ? 'badge-enhanced' : 'badge-draft';
+                        return `<tr>
+                            <td><strong>${escapeHtml(a.candidate_name || 'Unknown')}</strong></td>
+                            <td>${escapeHtml(a.job_title || '')}</td>
+                            <td><strong>${analysis.overall_score || 0}%</strong></td>
+                            <td><span class="badge ${recClass}">${escapeHtml(analysis.recommendation || 'N/A')}</span></td>
+                            <td class="text-muted">${a.created_at ? new Date(a.created_at).toLocaleDateString() : ''}</td>
+                            <td>
+                                <a href="/results/${a.id}" class="btn btn-primary btn-sm">View</a>
+                                <a href="/api/export/${a.id}" class="btn btn-secondary btn-sm" target="_blank">PDF</a>
+                            </td>
+                        </tr>`;
+                    }).join('')}
+                </tbody>
+            </table>
+        `;
+    } catch(e) {
+        container.innerHTML = '<p class="text-muted">Failed to load recent analyses.</p>';
+        console.error(e);
     }
 }
 
@@ -121,20 +182,24 @@ document.getElementById('company-modal').addEventListener('click', async functio
             const ctx = await resp.json();
             body.innerHTML = `
                 <div class="company-info">
-                    <h3>${ctx.company_name} <span class="text-muted">(${ctx.company_name_persian})</span></h3>
-                    <p>${ctx.overview}</p>
+                    <h3>${escapeHtml(ctx.company_name)} <span class="text-muted">(${escapeHtml(ctx.company_name_persian)})</span></h3>
+                    <p>${escapeHtml(ctx.overview)}</p>
+                    ${ctx.history ? `<h4>History</h4><p>${escapeHtml(ctx.history)}</p>` : ''}
                     <h4>Industry Focus</h4>
-                    <div class="tag-list">${ctx.industry.map(i => `<span class="tag">${i}</span>`).join('')}</div>
+                    <div class="tag-list">${ctx.industry.map(i => `<span class="tag">${escapeHtml(i)}</span>`).join('')}</div>
                     <h4>Services</h4>
-                    ${ctx.services.map(s => `<div class="info-item"><strong>${s.name}:</strong> ${s.description}</div>`).join('')}
+                    ${ctx.services.map(s => `<div class="info-item"><strong>${escapeHtml(s.name)}:</strong> ${escapeHtml(s.description)}</div>`).join('')}
                     <h4>Technical Domains</h4>
-                    <div class="tag-list">${ctx.technical_domains.map(t => `<span class="tag tag-tech">${t}</span>`).join('')}</div>
+                    <div class="tag-list">${ctx.technical_domains.map(t => `<span class="tag tag-tech">${escapeHtml(t)}</span>`).join('')}</div>
                     <h4>Industries Served</h4>
-                    <div class="tag-list">${ctx.industries_served.map(i => `<span class="tag tag-industry">${i}</span>`).join('')}</div>
+                    <div class="tag-list">${ctx.industries_served.map(i => `<span class="tag tag-industry">${escapeHtml(i)}</span>`).join('')}</div>
                     <h4>Notable Projects</h4>
-                    <ul>${ctx.notable_projects.map(p => `<li>${p}</li>`).join('')}</ul>
+                    <ul>${ctx.notable_projects.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul>
+                    ${ctx.university_partnership ? `<h4>University Partnership</h4><p><strong>${escapeHtml(ctx.university_partnership.institution)}</strong> &mdash; ${escapeHtml(ctx.university_partnership.description)}</p>` : ''}
                     <h4>Company Values</h4>
-                    <ul>${ctx.values.map(v => `<li>${v}</li>`).join('')}</ul>
+                    <ul>${ctx.values.map(v => `<li>${escapeHtml(v)}</li>`).join('')}</ul>
+                    <h4>Key Competencies</h4>
+                    <ul>${ctx.key_competencies.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul>
                 </div>
             `;
         } catch(e) {
